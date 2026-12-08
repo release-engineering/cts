@@ -27,7 +27,6 @@ import ssl
 
 import click
 
-from flask import current_app
 from flask.cli import FlaskGroup
 from werkzeug.serving import run_simple
 
@@ -88,47 +87,6 @@ def _establish_ssl_context(config):
 )
 def cli():
     """Manage CTS application"""
-
-
-@cli.command()
-def generatelocalhostcert():
-    """Creates a public/private key pair for message signing and the frontend"""
-    from OpenSSL import crypto
-
-    config = current_app.config
-    key_file = config["SSL_CERTIFICATE_KEY_FILE"]
-    cert_file_path = config["SSL_CERTIFICATE_FILE"]
-
-    cert_key = crypto.PKey()
-    cert_key.generate_key(crypto.TYPE_RSA, 2048)
-
-    with open(key_file, "w") as f:
-        os.chmod(key_file, 0o600)
-        f.write(crypto.dump_privatekey(crypto.FILETYPE_PEM, cert_key))
-
-    cert = crypto.X509()
-    msg_cert_subject = cert.get_subject()
-    msg_cert_subject.C = "US"
-    msg_cert_subject.ST = "MA"
-    msg_cert_subject.L = "Boston"
-    msg_cert_subject.O = "Development"  # noqa
-    msg_cert_subject.CN = "localhost"
-    cert.set_serial_number(2)
-    cert.gmtime_adj_notBefore(0)
-    cert.gmtime_adj_notAfter(315360000)  # 10 years
-    cert.set_issuer(cert.get_subject())
-    cert.set_pubkey(cert_key)
-    cert_extensions = [
-        crypto.X509Extension(
-            "keyUsage", True, "digitalSignature, keyEncipherment, nonRepudiation"
-        ),
-        crypto.X509Extension("extendedKeyUsage", True, "serverAuth"),
-    ]
-    cert.add_extensions(cert_extensions)
-    cert.sign(cert_key, "sha256")
-
-    with open(cert_file_path, "w") as f:
-        f.write(crypto.dump_certificate(crypto.FILETYPE_PEM, cert))
 
 
 @cli.command()

@@ -36,7 +36,6 @@ RUN dnf -y --setopt=install_weak_deps=False update \
         python3-prometheus_client \
         python3-psutil \
         python3-psycopg2 \
-        python3-pyOpenSSL \
         python3-pyyaml \
         python3-sqlalchemy \
         python3-opentelemetry-sdk \
