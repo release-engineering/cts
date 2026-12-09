@@ -1,4 +1,4 @@
-FROM fedora:38
+FROM fedora:45
 
 ARG cacert_url=undefined
 ARG short_commit=unknown
@@ -54,9 +54,15 @@ RUN chmod 755 /var/log/httpd
 
 RUN if [ "$cacert_url" != "undefined" ]; then \
         cd /etc/pki/ca-trust/source/anchors \
-        && curl -O --insecure $cacert_url \
+        && curl -fLO "$cacert_url" \
         && update-ca-trust extract; \
     fi
+
+COPY requirements.txt .
+
+# Install dependencies not available in fedora
+# --break-system-packages is required on Fedora 41+ (PEP 668)
+RUN pip3 install --trusted-host pypi.org --break-system-packages -r requirements.txt
 
 COPY . .
 
@@ -65,10 +71,7 @@ RUN sed -i -E "s/(version=\")([^\"]+)/\1\2+$(date -u +'%Y%m%dT%H%M%S').git.$shor
 
 RUN mkdir -p /usr/share/cts && cp contrib/cts.wsgi /usr/share/cts/
 
-# Install dependencies not available in fedora
-RUN pip3 install --trusted-host pypi.org -r requirements.txt
-
-RUN pip3 install --trusted-host pypi.org --no-deps -e .
+RUN pip3 install --trusted-host pypi.org --break-system-packages --no-deps -e .
 
 RUN mkdir -p cts/static/ && CTS_DEVELOPER_ENV=1 cts-manager openapispec > cts/static/openapispec.json
 
