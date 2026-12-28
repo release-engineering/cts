@@ -768,6 +768,13 @@ class TestCreateApp(unittest.TestCase):
             create_app(config_section="DevConfiguration")
         mock_init_auth.assert_called_once()
 
+    def test_enable_auth_false_skips_init_auth(self):
+        """create_app(enable_auth=False) skips init_auth even when AUTH_BACKEND is set."""
+        with patch("cts.init_auth") as mock_init_auth:
+            test_app = create_app(config_section="DevConfiguration", enable_auth=False)
+        mock_init_auth.assert_not_called()
+        self.assertEqual(test_app.config.get("AUTH_BACKEND"), "noauth")
+
     def test_kerberos_backend_validates_config_at_startup(self):
         """_validate_kerberos_config receives config explicitly,
         so it works during create_app without an app context."""

@@ -25,6 +25,7 @@ import os
 from logging import getLogger
 
 from flask import Flask, jsonify
+from flask_login import LoginManager
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.flask import FlaskInstrumentor
@@ -46,13 +47,16 @@ from cts.views import register_views
 log = getLogger(__name__)
 
 
-def create_app(config_section=None):
+def create_app(config_section=None, *, enable_auth=True):
     """Create and configure the CTS Flask application.
 
     :param str config_section: Optional configuration class name, for example
         ``ProdConfiguration`` or ``DevConfiguration``.  When omitted the
         section is resolved from the environment and runtime context
         (see :func:`cts.config.init_config`).
+    :param bool enable_auth: Initialize the configured authentication backend
+        (and validate LDAP/Kerberos settings at startup).  Pass ``False`` for
+        non-HTTP batch CLI commands that do not authenticate users.
     """
     app = Flask(__name__)
     app.wsgi_app = ReverseProxy(app.wsgi_app)
@@ -60,14 +64,20 @@ def create_app(config_section=None):
     init_config(app, config_section=config_section)
     db.init_app(app)
     init_logging(app.config)
-    login_manager.init_app(app)
     migrate.init_app(app, db, directory=migrations_dir)
 
     import cts.models  # noqa: F401
 
-    auth_backend = app.config.get("AUTH_BACKEND", "")
-    if auth_backend:
-        init_auth(login_manager, auth_backend, app.config)
+    if enable_auth:
+        login_manager.init_app(app)
+        auth_backend = app.config.get("AUTH_BACKEND", "")
+        if auth_backend:
+            init_auth(login_manager, auth_backend, app.config)
+    else:
+        disabled_login_manager = LoginManager()
+        disabled_login_manager.request_loader(lambda _request: None)
+        disabled_login_manager.init_app(app)
+        app.config["LOGIN_DISABLED"] = False
 
     register_views(app)
     _register_error_handlers(app)

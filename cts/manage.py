@@ -81,15 +81,20 @@ def _establish_ssl_context(config):
     return ssl_ctx
 
 
-@click.group(
-    cls=FlaskGroup,
-    create_app=lambda: create_app(config_section=_cli_config_section()),
-)
+def _create_cli_app():
+    return create_app(config_section=_cli_config_section(), enable_auth=False)
+
+
+@click.group(cls=FlaskGroup, create_app=_create_cli_app)
 def cli():
     """Manage CTS application"""
 
 
-@cli.command()
+# Prevent serving HTTP from the auth-disabled CLI app factory; use `runssl`.
+cli.commands.pop("run", None)
+
+
+@cli.command(with_appcontext=False)
 @click.option("-h", "--host", default=_DEFAULT_HOST, help="Bind to this address")
 @click.option(
     "-p", "--port", type=int, default=_DEFAULT_PORT, help="Listen on this port"
@@ -97,9 +102,8 @@ def cli():
 @click.option("-d", "--debug", is_flag=True, default=False, help="Debug mode")
 def runssl(host, port, debug):
     """Runs the Flask app with the HTTPS settings configured in config.py"""
-    logging.info("Starting CTS frontend")
-
     app = create_app(config_section=_web_config_section())
+    logging.info("Starting CTS frontend")
     ssl_ctx = _establish_ssl_context(app.config)
     run_simple(host, port, app, use_debugger=debug, ssl_context=ssl_ctx)
 
@@ -146,10 +150,10 @@ def check_stale_requests(timeout):
     logging.info("Checking for stale requests is done")
 
 
-@cli.command()
+@cli.command(with_appcontext=False)
 def openapispec():
     """Dump OpenAPI specification"""
-    app = create_app(config_section=_web_config_section())
+    app = create_app(config_section=_web_config_section(), enable_auth=False)
     print(json.dumps(app.openapispec.to_dict(), indent=2))
 
 
